@@ -9,32 +9,49 @@ import pytest
 import xara 
 import os
 import subprocess
+from opensees.errors import XaraError
+from opensees.tcl import InterpreterError
 
 
+# def test_xcp_0005_python():
+#     # dont throw error on double SP constraint
+#     def attempt():
+#         m = xara.Model(ndm=1,ndf=1)
+#         m.node(1,0.0)
+#         m.fix(1,1)
+#         m.fix(1,1)
 
-def test_xcp_0005_python():
-    # dont throw error on double SP constraint
+#     try:
+#         attempt()
+#         assert False, "Failed to throw error"
+#     except:
+#         assert True
+
+
+#     os.environ["XARA_COMPATIBILITY_VERSION"] = "O3"
+#     try:
+#         attempt()
+#         assert True 
+#     except:
+#         assert False
+
+
+def test_xcp_0005_python(monkeypatch):
     def attempt():
-        m = xara.Model(ndm=1,ndf=1)
-        m.node(1,0.0)
-        m.fix(1,1)
-        m.fix(1,1)
+        model = xara.Model(ndm=1, ndf=1)
+        model.node(1, 0.0)
+        model.fix(1, 1)
+        model.fix(1, 1)
 
-    try:
+    # Standard mode must raise for a duplicate constraint.
+    monkeypatch.delenv("XARA_COMPATIBILITY_VERSION", raising=False)
+
+    with pytest.raises(XaraError):
         attempt()
-        assert False, "Failed to throw error"
-    except:
-        assert True
 
-
-    os.environ["XARA_COMPATIBILITY_VERSION"] = "O3"
-    try:
-        attempt()
-        assert True 
-    except:
-        assert False
-
-
+    # Compatibility mode must accept it.
+    monkeypatch.setenv("XARA_COMPATIBILITY_VERSION", "O3")
+    attempt()
 
 def test_xcp_0005_stdin():
     import sys
@@ -62,6 +79,25 @@ def test_xcp_0005_stdin():
     assert compatible.returncode == 0, compatible.stderr
 
 
+def test_xcp_0005_command():
+    import sys
+
+    script = lambda version: f"""
+        version -s {version}
+        model basic -ndm 1 -ndf 1
+        node 1 0.0
+        fix 1 1
+        fix 1 1
+    """
+
+    model = xara.Model()
+    with pytest.raises(InterpreterError, match="already constrained"):
+        model.eval(script("latest"))
+
+    model = xara.Model()
+    model.eval(script("O3"))
+
+
 def test_xcp_0005_file(tmp_path):
     import sys
 
@@ -78,12 +114,14 @@ def test_xcp_0005_file(tmp_path):
     env.pop("XARA_COMPATIBILITY_VERSION", None)
 
     standard = subprocess.run(
-        [sys.executable, "-m", "xara", str(script)], env=env, capture_output=True
+        [sys.executable, "-m", "xara", str(script)], 
+        env=env, capture_output=True
     )
     assert standard.returncode != 0, "Standard mode should reject a duplicate constraint"
 
     # The opensees entry point selects compatibility mode.
     compatible = subprocess.run(
-        [sys.executable, "-m", "opensees", str(script)], env=env, capture_output=True
+        [sys.executable, "-m", "opensees", str(script)], 
+        env=env, capture_output=True
     )
     assert compatible.returncode == 0, compatible.stderr.decode(errors="replace")
