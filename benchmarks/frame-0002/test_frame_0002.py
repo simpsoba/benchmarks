@@ -124,7 +124,7 @@ def solution(shape, shear=False):
 
 
 
-@pytest.mark.parametrize("element", ["ForceFrame", "PrismFrame", "EulerFrame"]) # TODO("EulerFrame")
+@pytest.mark.parametrize("element", ["ForceFrame", "PrismFrame", "HermiteFrame"])
 @pytest.mark.parametrize("load_type", ["global", "local", "node"])
 def test_terminal_loads_euler(load_type, element):
     shape = {
