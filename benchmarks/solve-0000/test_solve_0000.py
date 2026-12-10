@@ -33,7 +33,14 @@ def create_model(system):
     return model
 
 
-@pytest.mark.parametrize("system", ["FullGeneral", "ProfileSPD", "BandSPD", "FullGeneral"])
+@pytest.mark.parametrize("system", [
+    "ProfileSPD", 
+    "FullGeneral", 
+    "BandSPD", 
+    "BandGen",
+    "Umfpack", "Umfpack02", 
+    "Mumps"
+])
 def test_solve(system):
     model = create_model(system)
     A = model.getTangent()

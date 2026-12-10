@@ -1,7 +1,22 @@
 import xara
 import pytest
 
-def test_constructors():
+@pytest.mark.parametrize(
+    'element', ['ForceFrame', 'forceBeamColumn']
+)
+@pytest.mark.parametrize(
+    'syntax', [
+        'keyword', 'a-inline', 'a-inline_split', 
+        'b-predefined', 
+        'c-prismatic', 
+        'd-sections', 
+        pytest.param('d-sections_list', 
+                    marks=pytest.mark.skip(reason='Documented section-list syntax is not implemented by the frame parser'))
+    ]
+)
+def test_constructors(syntax, element):
+    # A, Iz, Iy, J, E, G, L, m = 216, 2592, 5832, 6085.1201362, 3600, 1500, 96.0, 4.968e-05
+
     # From SAP2000 1-0014a
     A  = 216
     Iz = 2592
@@ -12,47 +27,46 @@ def test_constructors():
     L = 96.0
     m = 4.968e-05
 
-    def add_element(model, syntax):
-        match syntax:
-            case "a":
-                model.element("ForceFrame", 1, 
-                              (1, 2),
-                              section=1, 
-                              transform=1, 
-                              shear=0,
-                              mass=m, 
-                              n=8, 
-                              gauss_type="Legendre"
-                )
-            case "b":
-                # TODO
-                pass
+    model = xara.Model(ndm=3, ndf=6)
+    model.node(1, 0, 0, 0)
+    model.node(2, L, 0, 0)
+    model.fix(1, 1, 1, 1, 1, 1, 1)
+    model.fix(2, 1, 0, 0, 1, 0, 0)
 
+    T = 1
+    S = 3
+    I = 4 # for beamIntegration
+    if element == 'forceBeamColumn': # TODO: want to use ElasticFrame with forceBeamColumn
+        model.section('Elastic', S, E=E, A=A, Iz=Iz, Iy=Iy, G=G, J=J) #, Ay=A, Az=A)
+    else:
+        model.section('ElasticFrame', S, E=E, A=A, Iz=Iz, Iy=Iy, G=G, J=J, Ay=A, Az=A)
+    model.geomTransf('Linear', T, (0, 0, 1))
 
+    # element = 'ForceFrame' # 'forceBeamColumn' # 
+    if syntax == 'keyword':
+        # element = 'ForceFrame'
+        model.element(element, 1, (1, 2), section=S, transform=T, shear=0, mass=m, n=8, gauss_type='Legendre')
+    elif syntax == 'a-inline':
+        model.element(element, 1, (1, 2), T, ['Legendre', S, 8], '-mass', m, '-shear', 0)
+    elif syntax == 'a-inline_split':
+        model.element(element, 1, (1, 2), T, 'Legendre', S, 8, '-mass', m, '-shear', 0)
+    elif syntax == 'b-predefined':
+        model.beamIntegration('Legendre', I, S, 8)
+        model.element(element, 1, (1, 2), T, I, '-mass', m, '-shear', 0)
+    elif syntax == 'c-prismatic':
+        model.element(element, 1, (1, 2), 8, S, T, '-mass', m, '-shear', 0, '-integration', 'Lobatto')
+    elif syntax == 'd-sections':
+        model.element(element, 1, (1, 2), 8, '-sections', *([S] * 8), T, '-mass', m, '-shear', 0, '-integration', 'Legendre')
+    elif syntax == 'd-sections_list':
+        model.element(element, 1, (1, 2), T, '-sections', [S] * 8, '-mass', m, '-shear', 0, '-integration', 'Legendre')
 
-    for syntax in {"a"}:
-        model = xara.Model(ndm=3, ndf=6)
-        i,j = 1,2
-        model.node(i, 0,0,0)
-        model.node(j, L,0,0)
-        model.fix(i, 1,1,1,1,1,1)
-        model.fix(j, 1,0,0,1,0,0)
-        # model.section("Elastic", 1, E=E, A=A, Iz=Iz, Iy=Iy, G=G, J=J)
-        model.section("ElasticFrame", 1, E=E, A=A, Iz=Iz, Iy=Iy, G=G, J=J, Ay=A, Az=A)
-        model.geomTransf("Linear", 1, (0,0,1))
+    model.constraints('Transformation')
+    model.system('BandGeneral')
 
-        add_element(model, syntax)
-
-
-        model.constraints("Transformation")
-        model.system("BandGeneral")
-        # model.analysis("Static")
-        ev = model.eigen(2, solver="-genBandArpack")
-
-        assert len(ev) == 2
-        assert ev[0] == pytest.approx(13268.512, rel=1e-6), ev[0]
-        assert ev[1] == pytest.approx(29854.153, rel=1e-6), ev[1]
-
+    ev = model.eigen(2, solver='-genBandArpack')
+    assert len(ev) == 2
+    assert ev[0] == pytest.approx(13268.512, rel=1e-6)
+    assert ev[1] == pytest.approx(29854.153, rel=1e-6)
 
 @pytest.mark.parametrize("element", [
     "PrismFrame", "ForceFrame", "ExactFrame", "forceBeamColumn"
