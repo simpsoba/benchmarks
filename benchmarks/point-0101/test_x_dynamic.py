@@ -8,7 +8,7 @@ Prentice Hall, 4th Edition, 2012, Chapter 5.
   - Nonlinear: Examples 5.5 / 5.6
 """
 
-from math import sqrt, pi
+from math import sqrt
 import pytest
 import xara
 
@@ -93,7 +93,7 @@ def _build_analysis(model, integrator_cmd, algo_cmd, *, linear=False):
     max_iter = 2 if linear else 6
     model.test("NormDispIncr", 1.0e-4, max_iter, 0)
     model.eval(algo_cmd)
-    model.system("ProfileSPD")
+    model.system("BandSPD")
     model.analysis("Transient")
 
 

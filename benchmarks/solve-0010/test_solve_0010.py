@@ -5,26 +5,26 @@ import xara
 
 def test_solve_0010():
     ops = xara.Model(ndm=1, ndf=1)
-    ops.uniaxialMaterial('Elastic', 1, 3000.0)
+    ops.uniaxialMaterial("Elastic", 1, 3000.0)
 
     ops.node(1,  0.0)
     ops.node(2, 72.0)
 
     ops.fix(1, 1)
 
-    ops.element('Truss', 1, (1, 2), 10.0, 1)
-    ops.timeSeries('Linear', 1)
-    ops.pattern('Plain', 1, 1)
+    ops.element("Truss", 1, (1, 2), 10.0, 1)
+    ops.timeSeries("Linear", 1)
+    ops.pattern("Plain", 1, 1)
     ops.load(2, 100.0)
 
-    ops.constraints('Transformation')
+    ops.constraints("Transformation")
     ops.numberer("ParallelPlain")
-    ops.test('NormDispIncr', 1e-6, 6, 2)
-    ops.system('ProfileSPD')
-    ops.integrator('Newmark', 0.5, 0.25)
+    ops.test("NormDispIncr", 1e-6, 6, 2)
+    ops.system("ProfileSPD")
+    ops.integrator("Newmark", 0.5, 0.25)
     # ops.analysis('Transient')
-    ops.algorithm('Linear')
-    ops.analysis('VariableTransient')
+    ops.algorithm("Linear")
+    ops.analysis("VariableTransient")
 
 
     ops.analyze(5, 0.0001, 0.00001, 0.001, 10)

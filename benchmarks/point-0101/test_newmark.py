@@ -60,7 +60,7 @@ def buildAnalysis(model, integratorCommand, algoCmd, linear=False):
     else:
         model.test('NormDispIncr', 1.0e-4, 6, 0)
     model.eval(algoCmd)
-    model.system('ProfileSPD')
+    model.system('BandSPD')
     model.analysis('Transient')
 
 
